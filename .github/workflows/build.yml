@@ -43,11 +43,31 @@ jobs:
             done
           fi
 
+      - name: Configure Gradle mirror
+        run: |
+          mkdir -p ~/.gradle
+          cat << 'EOF' > ~/.gradle/init.gradle
+          allprojects {
+            repositories {
+              all { ArtifactRepository repo ->
+                if (repo instanceof MavenArtifactRepository) {
+                  def url = repo.url.toString()
+                  if (url.startsWith('https://repo.maven.apache.org/maven2') || url.startsWith('https://repo1.maven.org/maven2')) {
+                    project.logger.lifecycle "Repository ${repo.url} replaced by Google Maven Central mirror."
+                    remove repo
+                  }
+                }
+              }
+              maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+            }
+          }
+          EOF
+
       - name: Build Debug APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon --max-workers=2
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
